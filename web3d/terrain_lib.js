@@ -35,5 +35,5 @@ export function buildTerrain(map, S, texture, CELL = 10) {
   g.setIndex(idx); g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: texture, vertexColors: true }));
   let maxH = 0; for (const v of hs) if (v > maxH) maxH = v;
-  return { mesh, maxH };
+  return { mesh, maxH, height: (x, y) => height(x, y) }; // x, y in map metres, result in scene units
 }

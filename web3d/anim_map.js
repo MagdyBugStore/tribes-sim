@@ -24,3 +24,22 @@ export function stateFor(activity) {
   if (/field|grove|water|well|milk|bake|smith|weave|tan|mill|dig|work|craft|gather|hunt/.test(a)) return 'work';
   return 'idle';
 }
+
+// ---- world.html villagers (characters.js clips). Activity key -> clips used while at the place;
+// each person gets one of them (by id), so a group does not move in lockstep.
+export const VILLAGE_ANIM = {
+  sleep_home: ['sleep'],
+  pray_home: ['pray'], pray_mosque: ['pray'], pray_away: ['pray'], lead_prayer: ['pray'],
+  call_prayer: ['wave'], // no adhan clip: raised hand
+  eat_home: ['sit'], eat_away: ['sit'], rest_home: ['sit', 'sit', 'idle2'], sit_majlis: ['sit', 'sit', 'sitClap'], council: ['sit', 'gesture'],
+  study: ['sit'], keep_books: ['sit'], weave: ['sit'], tell_stories: ['sit'], compose: ['sit', 'idle'], judge: ['sit'],
+  teach: ['gesture'], visit_neighbors: ['gesture', 'sit', 'wave'], care_children: ['gesture', 'sit'], guide: ['gesture'],
+  trade_suq: ['give', 'gesture', 'hold'], visit_suq: ['idle', 'give', 'gesture'], trade_caravan: ['give', 'gesture'], supervise_suq: ['idle', 'gesture'], barber: ['gesture'],
+  farm: ['pick', 'lift', 'pick'], labour: ['lift', 'pick'], dig_salt: ['pick', 'lift'], dig_well: ['pick', 'lift'], gather_wood: ['pick', 'hold'], pick_dates: ['lift'],
+  milk: ['crouch'], dairy: ['crouch', 'hold'], tan: ['crouch', 'pick'], butcher: ['crouch'], bake: ['crouch', 'give'], mill: ['crouch'], smith: ['lift'],
+  heal: ['crouch', 'gesture'], midwife: ['crouch'], tend_well: ['lift', 'hold'], housework: ['pick', 'hold', 'idle'], prep_caravan: ['lift', 'hold'],
+  herd: ['idle', 'walk'], herd_camels: ['idle', 'walk'], falcon: ['hold', 'idle'], hunt: ['crouch', 'idle'], watch_night: ['idle2'], guard_gate: ['idle2'],
+  caravan_road: ['carry'], play: ['run', 'cheer', 'run', 'wave'],
+};
+// activities whose trip to the place is made carrying something
+export const CARRYING = new Set(['gather_wood', 'tend_well', 'trade_suq', 'prep_caravan', 'caravan_road', 'trade_caravan', 'dairy', 'mill', 'bake']);

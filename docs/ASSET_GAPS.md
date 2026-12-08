@@ -37,3 +37,6 @@ Limits: no Bedouin clothing (the pack has modern casual outfits, only tinted); o
 
 ## شكل بيت الشعر (issue #15، 26 نوفمبر 2026)
 `tent()` في `web3d/buildings.js`: بدل المخروط المدبب صار بيت شعر أسود منخفض بسقف مائل على جانبين، وظهر وجوانب مغلقة، وواجهة مفتوحة بأعمدة وسجادة (عرض 3 و4.5 و6، العمق 0.42 من العرض، الارتفاع 1.8 إلى 2.2). الأبعاد تقدير شكلي: غير موثّق بمصدر. القيود: لا طيات جانبية قابلة للرفع، لا حبال، نسيج الشعر واحد، والخيام في المجموعات الكثيفة ما زالت تتداخل قليلا. الصور: `docs/tent-before.png` و`docs/tent-after.png`.
+
+## Villagers (world.html)
+- Dress, body types and prayer poses are now covered by code-built characters (see ASSETS.md). Still missing: nicer modelled faces and cloth, tools in hand (hoe, water skin, loads), animals as real models.

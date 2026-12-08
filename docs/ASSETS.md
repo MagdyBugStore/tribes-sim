@@ -59,3 +59,25 @@ Read on the pages on 26 Nov 2026. Nothing was downloaded or added to the repo.
 | Audio | OpenGameArt "wind whoosh loop" | https://opengameart.org/content/wind-whoosh-loop | Page shows CC0; it is derived from "Loopable Dungeon Ambience" (not checked). | Not used until the source license is read. |
 
 Still not researched: call to prayer (needs a recording with clear rights and respectful use; I did not look for one), livestock sounds, goat, donkey, tent, mosque, majlis models. The issue's acceptance criteria (3 options per category, polygon counts, hash-checked fetch script) remain unmet, so #12 stays open.
+
+## Villagers in `world.html`
+
+These replace the Quaternius VAT people from #60/#61 in `world.html` (`vat.js` and the Quaternius pack are still used by `crowd.html`). Road walking (#63), the 0.5-unit person scale (#62), distance enlargement (`pboost`, #65) and terrain (#68) are kept.
+
+| Piece | Source | License | In the public repo? |
+|---|---|---|---|
+| Character meshes (7 body types: man, sheikh, old man, woman, old woman, boy, girl) | generated in code, `web3d/characters.js` | project code, no third-party asset | yes |
+| Prayer cycle, floor sitting, sleeping poses | authored in code, `web3d/characters.js` | project code | yes |
+| Motion clips (idle, walk, run, carry, give, pick up, lift, crouch, gesture, greeting, cheering, sitting upper body) | Mixamo, files listed in `web3d/rig.js` (`CLIPS`) | Adobe Mixamo terms: royalty free in games; raw files must not be redistributed ([Adobe FAQ](https://helpx.adobe.com/au/creative-cloud/faq/mixamo-faq.html), [forum FAQ](https://community.adobe.com/t5/mixamo-discussions/mixamo-faq-licensing-royalties-ownership-eula-and-tos/td-p/13234775), read through search summaries, not the full terms) | **no** |
+
+No Mixamo character is used (Adam and Timmy were rejected); only the T-pose joint orientations of the skeleton the clips were exported on are read.
+
+**Build step, needed before deploying:** `node tools/bake_anims.mjs` (reads `/var/www/ruyati-games-data/files/mixamo/`, writes `web3d/assets/anim.json`, about 130 KB, git-ignored). It keeps only the rotations of 20 joints and the hip height. The site then serves that file; without it `world.html` falls back to dots.
+
+**Search for ready-made characters (2026-12):** one web search for CC0 rigged characters in thobe or hijab found only paid models (CGTrader, TurboSquid). The Quaternius packs above have no Arabian dress. Mixamo's library and auto-rigger, VRoid Studio and ActorCore were not tried: they need a login or a desktop app. A better model can replace the code-built mesh later; the clips and placement stay.
+
+Screenshots: `docs/characters.png`, `docs/world-villagers.png`, `docs/world-villagers-prayer.png`.
+
+**Performance:** full mesh within 30 scene units of the camera (at most 260 people), low-poly mesh to 320, dots beyond. Two InstancedMeshes per body type, skinning in the vertex shader. Measured about 0.5 ms of JavaScript per frame for 1000 people and at most about 480k triangles for people. Frame rate on a real GPU is **not measured** (the server has software GL only).
+
+**Limits:** no clip exists for hoeing, drawing water, milking, weaving, baking or the adhan (closest clip used, see `anim_map.js`); sleepers are indoors and not drawn up close; people can pass through buildings on the way; no cross-fade between clips; the prayer direction is one arbitrary map direction (the map has no compass).

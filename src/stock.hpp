@@ -76,6 +76,19 @@ struct StockBook {
     }
 };
 
+// How far holdings may sit from the books before it counts as lost goods.
+// The books are running totals, so their rounding error grows with all that
+// has ever passed through them, not with what is held today: after a century
+// of harvests a small store would otherwise fail the check on rounding alone.
+inline double stock_tolerance(const StockBook& b) {
+    const double through = b.initial + b.imported + b.produced;
+    const double held = b.expected() < 0 ? -b.expected() : b.expected();
+    double tol = 0.01;
+    if (held * 1e-6 > tol) tol = held * 1e-6;
+    if (through * 1e-8 > tol) tol = through * 1e-8;
+    return tol;
+}
+
 // Sum of one item over every holder in the world.
 double total_holdings(const World& w, int item);
 

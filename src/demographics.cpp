@@ -49,6 +49,21 @@ static void marry(World& w, Person& groom, Person& bride) {
 // al-Mal. Every fils moves through transfer(); the pouch ends at zero.
 static bool spouse_alive(World& w, const Person& p);
 
+// A grown member of the same trade in the tribe, else any grown member of
+// the tribe, else anyone grown.
+static int tribe_successor(World& w, const Person& dead) {
+    int same_tribe = -1, anyone = -1;
+    for (auto& q : w.people) {
+        if (!q.alive || q.id == dead.id || q.age() < COMING_OF_AGE) continue;
+        if (q.tribe == dead.tribe) {
+            if (q.role == dead.role) return q.id;
+            if (same_tribe < 0) same_tribe = q.id;
+        }
+        if (anyone < 0) anyone = q.id;
+    }
+    return same_tribe >= 0 ? same_tribe : anyone;
+}
+
 static void inherit(World& w, Person& dead) {
     // The wadiah returns to the estate first.
     if (dead.wadiah > 0.005) {
@@ -113,7 +128,7 @@ static void inherit(World& w, Person& dead) {
         dead.pouch = 0;
     }
     // The household stock passes to the spouse, else the eldest child,
-    // else the Bayt's sadaqah stores.
+    // else a parent, else the Bayt's sadaqah stores.
     int heir = (spouse_alive(w, dead)) ? dead.spouse : -1;
     if (heir < 0)
         for (int c : dead.children)
@@ -121,6 +136,9 @@ static void inherit(World& w, Person& dead) {
                 heir = c;
                 break;
             }
+    for (int par : {dead.father, dead.mother})
+        if (heir < 0 && par >= 0 && w.people[static_cast<size_t>(par)].alive)
+            heir = par;
     for (int i = 0; i < w.n_items; ++i) {
         double qty = dead.stock[static_cast<size_t>(i)];
         if (qty <= 0) continue;
@@ -131,12 +149,26 @@ static void inherit(World& w, Person& dead) {
             move_stock(w, i, qty, h_person(dead.id), h_bayt(),
                        "estate to the Bayt al-Mal", true);
     }
-    // Livestock herds pass to the heir too.
-    for (auto& h : w.herds)
-        if (h.owner == dead.id && heir >= 0) h.owner = heir;
-    // A shopkeeper's shop passes to the heir's keeping.
-    for (auto& s : w.shops)
-        if (s.keeper == dead.id) s.keeper = heir;
+    // The working assets - herds, fields, the shop - pass to the heir, or,
+    // with no kin left, to a fellow tribesman. None of them dies with its
+    // owner: an untended field or an unkept till would leave the economy
+    // for ever.
+    const int successor = heir >= 0 ? heir : tribe_successor(w, dead);
+    if (successor >= 0) {
+        for (auto& h : w.herds)
+            if (h.owner == dead.id) {
+                h.owner = successor;
+                // With no kin the animals follow the herd record.
+                double heads = w.bayt.stock[static_cast<size_t>(h.item)];
+                if (heir < 0 && heads > 0)
+                    move_stock(w, h.item, heads, h_bayt(), h_person(successor),
+                               "herd to a tribesman", false);
+            }
+        for (auto& f : w.fields)
+            if (f.owner == dead.id) f.owner = successor;
+        for (auto& s : w.shops)
+            if (s.keeper == dead.id) s.keeper = successor;
+    }
     // Debts die with the debtor: the Bayt writes off the qard.
     dead.qard = 0;
 }
@@ -157,7 +189,6 @@ static void die(World& w, Person& p, const char* cause) {
             sp.widowed_since = w.tick;
             sp.happiness = clampd(sp.happiness - 25, 0, 100);
         }
-        p.spouse = -1;
     }
     for (int c : p.children) {
         Person& ch = w.people[static_cast<size_t>(c)];
@@ -172,6 +203,12 @@ static void die(World& w, Person& p, const char* cause) {
         }
     }
     inherit(w, p);
+    // The marriage ends on both sides, after the estate is shared: the
+    // survivor is free to marry again once the waiting days are over.
+    if (p.spouse >= 0) {
+        w.people[static_cast<size_t>(p.spouse)].spouse = -1;
+        p.spouse = -1;
+    }
     w.events.add("Day " + std::to_string(w.tick) + ": " + w.full_name(p) +
                  " dies of " + cause + " at " + std::to_string(p.age()));
 }
@@ -236,8 +273,13 @@ void World::assign_trade(Person& p, bool from_labor) {
         int count = 0;
         for (auto& q : people)
             if (q.alive && q.role == r.name) ++count;
-        double vacancy = r.frac * std::max(1, n_workers) - count;
-        double score = 0.2 + std::max(0.0, vacancy) * 0.2;
+        // The share of the trade that stands empty (0 = full, 1 = nobody),
+        // measured against its founding fraction: a valley left with no
+        // well keeper or farmer calls for one before anything else.
+        double want = r.frac * std::max(1, n_workers);
+        double shortage = std::max(0.0, 1.0 - count / want);
+        double score = 0.2 + shortage * 4.0;
+        double dearest = 0;
         // Producer roles bid higher when their good is scarce and dear.
         auto recipes = data.recipes_of(r.name);
         for (const RecipeDef* rec : recipes)
@@ -249,8 +291,9 @@ void World::assign_trade(Person& p, bool from_labor) {
                 for (auto& s : shops)
                     if (s.sells(item))
                         best = std::max(best, s.ask(item) / d.base_price);
-                score += best;
+                dearest = std::max(dearest, best);
             }
+        score += dearest;
         cands.push_back({r.name, score * randd(0.7, 1.3)});
     }
     std::sort(cands.begin(), cands.end(),
@@ -313,6 +356,15 @@ void demographics_daily(World& w) {
             }
         }
         int a = p.age();
+        if (a >= 15 && a < 60) {
+            double yearly = ADULT_DEATH_YEAR;
+            if (a > 40)
+                yearly *= std::pow(2.0, (a - 40) / ADULT_DOUBLING_YEARS);
+            if (chance(yearly / 365.0)) {
+                die(w, p, "fever or injury");
+                continue;
+            }
+        }
         if (a >= 60) {
             double risk = 0.0002 * std::pow(1.09, a - 60);
             if (chance(risk)) {
@@ -331,10 +383,11 @@ void demographics_daily(World& w) {
             const RoleDef* rr = w.data.role(p.role);
             if (rr && rr->payer != 'N') p.role = "Elder";
         }
-        // Coming of age at sixteen.
-        if (a == COMING_OF_AGE && p.role == "Tilmidh" &&
-            p.age_days % 365 == 0)
-            w.assign_trade(p);
+        // At seven a child goes to the kuttab; at sixteen he or she takes a
+        // trade. Both tests look at the age, not at one exact birthday, so
+        // nobody can slip past them and stay a child for life.
+        if (p.role == "Child" && a >= SCHOOL_AGE) p.role = "Tilmidh";
+        if (a >= COMING_OF_AGE && p.role == "Tilmidh") w.assign_trade(p);
     }
     // Elder care: the old are carried by their children, or by their
     // neighbors - or they face the years alone and fade the faster for it.
@@ -477,8 +530,7 @@ void demographics_daily(World& w) {
         // New conceptions among the married. The historical rhythm: a wife
         // bears a child, nurses him (~16 months, no conception), then
         // conceives again - roughly one child every 2-3 years through her
-        // fertile years, 5-8 over a lifetime (see README, demographic
-        // sources). -1 alone means "not expecting".
+        // fertile years (see docs/REALISM_AUDIT.md). -1 alone means "not expecting".
         for (auto& p : w.people) {
             if (!p.alive || p.gender != Gender::Female || p.spouse < 0 ||
                 p.pregnant_since != -1)
@@ -486,7 +538,9 @@ void demographics_daily(World& w) {
             if (p.age() < 16 || p.age() > 45) continue;
             if (p.children.size() >= 10) continue;
             if (w.tick < p.nursing_until) continue;
-            double rate = p.age() < 30 ? 0.09 : p.age() < 40 ? 0.05 : 0.02;
+            double rate = p.age() < 30   ? CONCEIVE_UNDER_30
+                          : p.age() < 40 ? CONCEIVE_30_39
+                                         : CONCEIVE_40_45;
             if (chance(rate)) p.pregnant_since = w.tick;
         }
     }

@@ -181,7 +181,7 @@ void assert_stock_books(const World& w) {
     for (size_t i = 0; i < w.books.size(); ++i) {
         double holdings = total_holdings(w, static_cast<int>(i));
         double expected = w.books[i].expected();
-        double tol = std::max(0.01, std::fabs(expected) * 1e-6);
+        double tol = stock_tolerance(w.books[i]);
         if (std::fabs(holdings - expected) > tol) {
             std::cerr << "\nSTOCK CHECK FAILED day " << w.tick << " item "
                       << w.data.items[i].name << ": holdings "

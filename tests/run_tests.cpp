@@ -773,6 +773,111 @@ int main() {
         }
     }
 
+    // -- Survival (docs/REALISM_AUDIT.md): why the valley died out ----------
+    {
+        char buf[192];
+        {   // a child born in the sim becomes a pupil, then takes a trade
+            World w(300, 7, 1.0, data);
+            std::vector<int> kids;
+            for (auto& p : w.people)
+                if (p.alive && p.age() < 6 && kids.size() < 20) kids.push_back(p.id);
+            for (size_t i = 0; i < kids.size(); ++i) {
+                Person& p = w.people[static_cast<size_t>(kids[i])];
+                p.role = "Child";
+                p.age_days = (i % 2 ? COMING_OF_AGE : SCHOOL_AGE) * 365;
+            }
+            w.step();
+            int pupils = 0, workers = 0, alive = 0;
+            for (int id : kids) {
+                const Person& p = w.people[static_cast<size_t>(id)];
+                if (!p.alive) continue;
+                ++alive;
+                if (p.role == "Tilmidh") ++pupils;
+                if (p.is_worker()) ++workers;
+            }
+            std::snprintf(buf, sizeof buf, "%d alive: %d pupils, %d workers", alive, pupils, workers);
+            check(alive > 0 && pupils > 0 && workers > 0 && pupils + workers == alive,
+                  "children grow into trades", buf);
+        }
+        {   // a sick infant with a fed mother gets well again
+            World w(1000, 7, 1.0, data);
+            std::vector<int> babies;
+            for (auto& p : w.people)
+                if (p.alive && p.age_days < 365 && p.mother >= 0) {
+                    p.sick = true; p.sick_days = 0; p.health = 50;
+                    babies.push_back(p.id);
+                }
+            for (int d = 0; d < 8; ++d) w.step();
+            int alive = 0, well = 0;
+            for (int id : babies) {
+                const Person& p = w.people[static_cast<size_t>(id)];
+                if (p.alive) { ++alive; if (!p.sick) ++well; }
+            }
+            std::snprintf(buf, sizeof buf, "%d of %d sick infants well after 8 days", well, alive);
+            check(alive > 0 && well * 10 >= alive * 8, "sick infants can recover", buf);
+        }
+        {   // death ends the marriage on both sides
+            World w(300, 7, 1.0, data);
+            int h = -1, wife = -1;
+            for (auto& p : w.people)
+                if (p.alive && p.gender == Gender::Male && p.spouse >= 0) { h = p.id; wife = p.spouse; break; }
+            w.people[static_cast<size_t>(h)].age_days = 140 * 365;
+            for (int d = 0; d < 200 && w.people[static_cast<size_t>(h)].alive; ++d) w.step();
+            const Person& man = w.people[static_cast<size_t>(h)];
+            const Person& widow = w.people[static_cast<size_t>(wife)];
+            std::snprintf(buf, sizeof buf, "husband alive=%d, widow's spouse link %d", man.alive, widow.spouse);
+            check(!man.alive && widow.spouse != h, "the widowed are free again", buf);
+        }
+        {   // penniless, with empty stalls: still drinks and eats from the tribe
+            World w(300, 7, 1.0, data);
+            for (auto& s : w.shops)   // no market at all for food or water
+                for (int item : {w.ix.water, w.ix.bread, w.ix.dates, w.ix.meat, w.ix.cheese, w.ix.samn})
+                    s.trades[static_cast<size_t>(item)] = 0;
+            std::vector<int> poor;
+            for (auto& p : w.people) {
+                if (!p.alive || p.age() < 20 || p.age() > 40) continue;
+                p.role = "Elder";
+                transfer(w, person_acc(p.id), bayt_acc(), p.pouch, "test", false);
+                for (int item : {w.ix.water, w.ix.bread, w.ix.dates, w.ix.meat, w.ix.cheese, w.ix.samn})
+                    stock_destroy(w, h_person(p.id), item, p.stock[static_cast<size_t>(item)], "spoilage");
+                p.hunger = p.thirst = 40;
+                poor.push_back(p.id);
+            }
+            w.step();
+            int ok = 0, alive = 0;
+            for (int id : poor) {
+                const Person& p = w.people[static_cast<size_t>(id)];
+                if (p.alive) { ++alive; if (p.hunger >= 55 && p.thirst >= 55) ++ok; }
+            }
+            std::snprintf(buf, sizeof buf, "%d of %d fed and watered", ok, alive);
+            check(alive > 0 && ok == alive, "nobody dies beside a full well", buf);
+        }
+        {   // old books with a small store tolerate rounding, not real loss
+            StockBook b;
+            b.initial = 1.0e5; b.produced = 3.6e7; b.consumed = 3.6e7 + 9.0e4;
+            const double tol = stock_tolerance(b);
+            std::snprintf(buf, sizeof buf, "holding %.0f kg after %.0f kg of harvests: tolerance %.3f", b.expected(), b.produced, tol);
+            check(tol > 0.0101 && tol < 1.0, "stock check survives a century", buf);
+        }
+        {   // two generations: the valley lives, and its trades with it
+            World w(300, 42, 1.0, data);
+            for (int d = 0; d < 45 * 360; ++d) w.step();
+            int alive = 0, keepers = 0, born_workers = 0, dead_owned = 0;
+            for (const auto& p : w.people) {
+                if (!p.alive) continue;
+                ++alive;
+                if (p.role == "WellKeeper") ++keepers;
+                if (p.id >= 300 && p.is_worker()) ++born_workers;
+            }
+            for (const auto& f : w.fields)
+                if (!w.people[static_cast<size_t>(f.owner)].alive) ++dead_owned;
+            std::snprintf(buf, sizeof buf, "45 years: pop %d, well keepers %d, workers born here %d, fields with a dead owner %d",
+                          alive, keepers, born_workers, dead_owned);
+            check(alive >= 200 && keepers > 0 && born_workers > 50 && dead_owned == 0,
+                  "the valley survives 45 years", buf);
+        }
+    }
+
     std::printf("\n%s (%d failure%s)\n", failures == 0 ? "ALL TESTS PASSED" : "FAILURES",
                 failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

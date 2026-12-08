@@ -9,15 +9,25 @@
 
 namespace tribes {
 
+constexpr int SCHOOL_AGE = 7;       // a child becomes a pupil (kuttab)
 constexpr int COMING_OF_AGE = 16;   // takes a trade
 constexpr int RETIREMENT_AGE = 60;  // rests, lives on family and sadaqah
 constexpr int PREGNANCY_DAYS = 270;
-// After a birth a mother nurses and does not conceive: lactational
-// amenorrhea, up to about two years postpartum where nursing is frequent
-// (see README, demographic sources). ~13 months here; with the pregnancy
-// and the wait to the next conception this gives a child every ~2-2.5
-// years, the fast end of the historical record (Hutterite spacing).
-constexpr int NURSING_DAYS = 400;
+// After a birth a mother nurses and does not conceive: about 16 months of
+// lactational amenorrhea among nomad women, in a birth interval of 32
+// months (Keyvan 1976; docs/REALISM_AUDIT.md).
+constexpr int NURSING_DAYS = 480;
+// Weekly chance of conceiving once able: about three years between births
+// for a young wife, much less often after 30, so that a lifetime comes to
+// the pastoralist average of 5.6 children (Gurven & Kaplan 2007).
+constexpr double CONCEIVE_UNDER_30 = 0.022;
+constexpr double CONCEIVE_30_39 = 0.006;
+constexpr double CONCEIVE_40_45 = 0.001;
+// Ordinary adult death (fever, injury) in small-scale societies: about 1%
+// a year from maturity to 40, then doubling every 6 to 9 years (Gurven &
+// Kaplan 2007).
+constexpr double ADULT_DEATH_YEAR = 0.01;
+constexpr double ADULT_DOUBLING_YEARS = 7.5;
 // A mother dying in childbirth: 500-1000 per 100,000 births in the
 // 19th-century record (Our World in Data, maternal mortality) -> ~0.7%.
 constexpr double MATERNAL_MORTALITY = 0.007;

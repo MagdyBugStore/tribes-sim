@@ -166,6 +166,14 @@ void wells_and_groves(World& w) {
             double daily = g.palms * g.kg_per_palm_year / 90.0;
             stock_create(w, h_grove(g.id), w.ix.dates, daily, "harvest");
         }
+        // Stored dates spoil too, so no store grows without limit.
+        {
+            const ItemDef& dd = w.data.items[static_cast<size_t>(w.ix.dates)];
+            double have = g.stock[static_cast<size_t>(w.ix.dates)];
+            if (dd.shelf_life > 0 && have > 0)
+                stock_destroy(w, h_grove(g.id), w.ix.dates,
+                              have / (dd.shelf_life * 8.0), "spoilage");
+        }
         // The Majlis (owner of the groves) sells packed dates to the suq.
         for (auto& s : w.shops) {
             if (s.kind != ShopKind::FoodStall || s.tribe != g.tribe) continue;
@@ -473,6 +481,57 @@ static void family_support(World& w, Person& p, double need) {
     try_give(p.mother);
 }
 
+// What a person may take without paying: water from a well, dates from the
+// tribe's store (own tribe first, then an ally's). Returns units taken.
+static double take_in_kind(World& w, Person& p, int item, double want) {
+    if (want <= 0) return 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        if (item == w.ix.water) {
+            for (auto& wl : w.wells) {
+                if (pass == 0 && wl.tribe != p.tribe) continue;
+                double units = std::min(want, wl.stock[static_cast<size_t>(item)]);
+                if (units > 0 &&
+                    move_stock(w, item, units, h_well(wl.id), h_person(p.id),
+                               "drinking at the well", false))
+                    return units;
+            }
+        } else {
+            for (auto& g : w.groves) {
+                if (pass == 0 ? g.tribe != p.tribe : !w.allied(g.tribe, p.tribe))
+                    continue;
+                double units = std::min(want, g.stock[static_cast<size_t>(item)]);
+                if (units > 0 &&
+                    move_stock(w, item, units, h_grove(g.id), h_person(p.id),
+                               "dates in kind", false))
+                    return units;
+            }
+        }
+    }
+    return 0;
+}
+
+static Person* wet_nurse(World& w, const Person& baby) {
+    for (auto& q : w.people)
+        if (q.alive && q.tribe == baby.tribe && q.gender == Gender::Female &&
+            w.tick < q.nursing_until && q.hunger > 45 && q.thirst > 45)
+            return &q;
+    return nullptr;
+}
+
+// Health and happiness drift with how the day went; sickness starts when
+// health is low and ends when it has come back.
+static void health_drift(Person& p) {
+    if (p.hunger > 55 && p.thirst > 55) {
+        p.health = clampd(p.health + 2.0, 0, 96);
+        p.happiness = clampd(p.happiness + 0.4, 0, 100);
+    }
+    if (p.health < 35 && !p.sick) {
+        p.sick = true;
+        p.sick_days = 0;
+    }
+    if (p.sick && p.health > 55) p.sick = false;
+}
+
 void consumption(World& w) {
     for (auto& p : w.people) {
         if (!p.alive) continue;
@@ -494,6 +553,9 @@ void consumption(World& w) {
                  w.people[static_cast<size_t>(p.mother)].alive)
                     ? &w.people[static_cast<size_t>(p.mother)]
                     : nullptr;
+            // A baby with no mother is taken to the breast of another
+            // nursing woman of the tribe (wet nursing, Quran 2:233).
+            if (!mom) mom = wet_nurse(w, p);
             if (mom && mom->hunger > 45 && mom->thirst > 45) {
                 p.hunger = clampd(p.hunger + 60, 0, 100);
                 p.thirst = clampd(p.thirst + 60, 0, 100);
@@ -507,6 +569,9 @@ void consumption(World& w) {
                 p.hunger = clampd(p.hunger + 15, 0, 100);
                 p.thirst = clampd(p.thirst + 15, 0, 100);
             }
+            // A fed baby recovers like anyone else. Without this no
+            // infant could ever get well again once sick.
+            health_drift(p);
             continue;
         }
 
@@ -545,11 +610,16 @@ void consumption(World& w) {
             got = 0;
             if (want > 0.05 && s)
                 got = sell_to_person_pub(w, *s, w.ix.water, want, p);
+            // No water bought: nobody is kept from drinking at a well.
+            if (want > 0.05 && got <= 0)
+                got = take_in_kind(w, p, w.ix.water, want);
             if (got > 0) {
                 stock_destroy(w, h_person(p.id), w.ix.water, got,
                               "consumption");
                 p.thirst = clampd(p.thirst + got * 12.0, 0, 100);
-            } else {
+                want -= got;
+            }
+            if (want > 0.05 && p.thirst < 55) {
                 ++w.thirsty_today;
                 p.health = clampd(p.health - 2.0, 0, 100);
             }
@@ -581,6 +651,18 @@ void consumption(World& w) {
                     got = sell_to_person_pub(w, *s, item, want, p);
                 if (got > 0) {
                     stock_destroy(w, h_person(p.id), item, got,
+                                  "consumption");
+                    p.hunger = clampd(p.hunger + got * d.satisfy, 0, 100);
+                }
+            }
+            // Still hungry with an empty purse: the tribe's date store
+            // feeds its own, in kind. An empty store feeds nobody.
+            if (p.hunger < 55) {
+                const ItemDef& d = w.data.items[static_cast<size_t>(w.ix.dates)];
+                double got = take_in_kind(w, p, w.ix.dates,
+                                          (60 - p.hunger) / d.satisfy);
+                if (got > 0) {
+                    stock_destroy(w, h_person(p.id), w.ix.dates, got,
                                   "consumption");
                     p.hunger = clampd(p.hunger + got * d.satisfy, 0, 100);
                 }
@@ -709,16 +791,7 @@ void consumption(World& w) {
                 }
             }
         }
-        // Health and happiness drift with how the day went.
-        if (p.hunger > 55 && p.thirst > 55) {
-            p.health = clampd(p.health + 2.0, 0, 96);
-            p.happiness = clampd(p.happiness + 0.4, 0, 100);
-        }
-        if (p.health < 35 && !p.sick) {
-            p.sick = true;
-            p.sick_days = 0;
-        }
-        if (p.sick && p.health > 55) p.sick = false;
+        health_drift(p);
         // Household stocks spoil too.
         for (size_t i = 0; i < w.data.items.size(); ++i) {
             const ItemDef& d = w.data.items[i];

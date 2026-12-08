@@ -221,10 +221,12 @@ code at all - wealth moves by trade, work, gifts, inheritance and charity.
 | prices | drift up to 10% (local) / 18% (imports) per day toward scarcity, clamped to the CSV floor/ceiling | supply and demand with no runaway spirals |
 | mahr | paid from the groom's pouch at marriage | a real transfer, part of the wealth flow |
 | elder care | work capacity fades 100% -> 25% between 55 and 75; children, then neighbors, support the old | craftsmen do not vanish at retirement - they slow down and are cared for |
-| fertility | a married woman bears a child, nurses him (~13 months, no conception - lactational amenorrhea), then conceives again: one child every ~2-2.5 years at the fast end, 5-8 over a lifetime | the historical rhythm of pre-modern societies (sources below) |
+| fertility | a married woman bears a child, nurses (~16 months, no conception), then conceives again: about three years apart when young, much less often after 30 | 5.6 children is the pastoralist average, 32 months the nomad birth interval (docs/REALISM_AUDIT.md) |
+| adult mortality | about 1% a year from 15 to 40, then doubling every 7.5 years; after 60 the old-age curve | fever and injury, not only hunger (docs/REALISM_AUDIT.md) |
+| access to water and dates | whoever cannot buy drinks at a well and takes dates from the tribe's store; an empty store feeds nobody | famine comes from empty stores, not from empty purses |
 | infant and child mortality | ~18% of newborns in year one, ~6%/yr ages 1-4, ~1.6%/yr ages 5-14 - about half of all children before fifteen, on top of famine losses | the pre-industrial record (sources below) |
 | maternal mortality | 0.7% of births | 500-1000 per 100,000 births in the 19th-century record (sources below) |
-| nursing babies | children under two live on their mother's milk: no shopping, no famine death while she is fed; her hunger dries the milk | infants were breastfed; they did not buy bread in the suq |
+| nursing babies | children under two live on their mother's milk, or a wet nurse's: no shopping, no famine death while she is fed; her hunger dries the milk | infants were breastfed; they did not buy bread in the suq |
 
 ## Demographic sources
 

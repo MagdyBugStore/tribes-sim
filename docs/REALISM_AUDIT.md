@@ -116,3 +116,65 @@ Approved by the owner through the coordinating agent (26 Nov).
 | Hospitality slaughter for guests | Not implemented | The sim has no guest-hosting mechanism for travellers; it would need one first. |
 | Chickens, eggs, rice | Not changed | No source found. |
 Seed 42 (1000 people, 360 days): death rate 329 per 1000, birth rate 99; meat share of spending 2.4% (was 2.6%). Single runs are noisy; still about 9 times the sourced 35 to 40 per 1000. No claim that this fixes mortality.
+
+## Why the valley died out (PR for #2)
+بلال
+
+The live run (seed 42, 1000 people, `--days 0`) ended with 748 births and 1748 deaths. A headless replay gives exactly those totals. The valley was down to 2 people by sim year 30; the last one died in year 66 (360-day years) and the empty world kept ticking.
+
+**Root cause: nobody born in the simulation ever grew up into a trade.** Only founding children aged 7 to 15 were labelled `Tilmidh`, and only a `Tilmidh` got a trade at 16. Newborns stayed `Child` for life. As the founding workers died, their trades emptied. The last well keeper was gone at year 26.8, and most of the valley then died of thirst with 840,000 litres in the wells. This is a code error, so the extinction was not legitimate.
+
+### Deaths over time, before (seed 42)
+| Years | Pop at end | Births /1000/yr | Deaths /1000/yr | What was happening |
+|---|---|---|---|---|
+| 0-5 | 413 | 88 | 304 | famine: 55% of the dead were hungry |
+| 5-10 | 377 | 74 | 92 | infant deaths |
+| 10-25 | 331 | 52-63 | 64-69 | slow decline; about as many under-5 deaths as births |
+| 25-30 | 2 | 54 | 575 | no well keeper left: thirst |
+
+### Findings, all judged unrealistic and fixed
+| Finding | Evidence | Change |
+|---|---|---|
+| Children born here never get a trade | code; 0 pupils by year 10 | `Child` becomes `Tilmidh` at 7 and takes a trade at 16 |
+| A sick infant could never recover (the under-2 branch skipped the recovery step) | code; test: 0 of 26 recover | same health step for infants |
+| A death did not free the surviving spouse (widows kept conceiving, never remarried) and spouses never inherited | code | link cleared on both sides, after inheritance |
+| Fields, shops and herds of owners without a spouse or child stopped working | code: `fields_daily` skips a dead owner's field, and no heir received it | parent, else a tribesman of the same trade, takes over |
+| New workers rarely chose empty trades such as well keeper | with only the two fixes above, well keepers still fell from 3 to 0 | an empty trade calls first |
+| Water and food reached people only through money; people starved beside full wells and stores | S9, S4, S8 | whoever cannot buy drinks at a well and takes dates from the tribe's (or an ally's) store |
+| 1 kg of dates fed barely more than one 0.25 kg loaf, so a person needed 1.4 kg a day | S10: 282 kcal/100 g dates, 275 pita | dates `satisfy` 25 to 90 (a day is then 0.38 kg, near the table's own 0.30) |
+| Grove stores never spoiled | code | same shelf-life rule as other stores |
+| A motherless infant had no way to be fed | S11, S12 | another nursing woman of the tribe feeds it |
+| No ordinary adult death before 60 | S13: about 1% a year from maturity to 40, then doubling every 6-9 years | added, cause "fever or injury" |
+| One birth about every 2 years from 16 to 45 | S13: pastoralists average 5.6 children; S14: nomad birth interval 32 months, about 16 without ovulation | nursing 480 days; lower weekly conception, much lower after 30 |
+
+Kept as it was: child mortality (about 45% before 15, S2/S3; note S13 gives a milder pastoralist average of 28%), maternal mortality.
+
+Sources added:
+- S9: M. Haddad, water allocation in Muslim history: https://muslimheritage.com/allocate-and-distribute-water/ (read in part): drinking water "must be freely available to all".
+- S10: USDA FoodData Central values as shown on https://getfoodfacts.com/food/date-2709203 and https://getfoodfacts.com/food/bread-pita-2707616 .
+- S11: Quran 2:233 (two years of nursing, wet nurses permitted): https://quran.com/2:233
+- S12: https://en.wikipedia.org/wiki/Milk_kinship
+- S13: Gurven & Kaplan 2007, "Longevity among hunter-gatherers" (full PDF): https://gurven.anth.ucsb.edu/sites/secure.lsit.ucsb.edu.anth.d7_gurven/files/sitefiles/papers/GurvenKaplan2007pdr.pdf
+- S14: Keyvan 1976, "Birth interval among nomad women" (Iran; abstract page): https://ijph.tums.ac.ir/index.php/ijph/article/view/2435
+
+Modelling choices that are NOT sourced: the three conception rates (set to reach S13's average), the scoring of empty trades, who takes over an ownerless asset, taking dates from an allied store.
+
+### Before and after, 100 years, 1000 people
+| Seed | Before | After: pop at year 50 | After: pop at year 100 |
+|---|---|---|---|
+| 42 | extinct, year 66 | 1750 | 2386 |
+| 1 | extinct, year 64 | 1952 | 2366 |
+| 2 | extinct, year 45 | 1830 | 2404 |
+| 3 | extinct, year 50 | 1961 | 2320 |
+| 4 | extinct, year 62 | 1836 | 2224 |
+
+(The "before" column is the old code run on each seed; extinction years are when the last person died.)
+
+First year, seed 42 (`--diagnose`): births 86 to 45 per 1000, deaths 465 to 39. S1 gives 35-50 and 35-40.
+
+After, up to about year 60: births 40-52, deaths 31-40, no hunger. From about year 65 the population reaches what the fixed land can feed (about 2300-2400): about 12% go hungry each day, deaths rise to 42-61 and births run 46-61, and the numbers fluctuate. A food ceiling is a legitimate cause; its level is only as good as the food model.
+
+### Found, not fixed
+- Herds never breed: `herds.cpp` rounds the number of pregnancies to a whole animal, which is 0 for any herd under about 140 females. Goats and sheep fall from thousands to a few dozen. This lowers the food ceiling.
+- Dirhams still pile up in one place for long stretches (pouches or Majlis).
+- No migration: a crowded or hungry tribe cannot leave.

@@ -73,6 +73,7 @@ struct Field {
     bool growing = false;
     int sown_day = -1;
     int harvests = 0;
+    double last_yield_ratio = -1;   // last harvest vs the nominal yield (<0: none yet); drives the viewer's dry/failed look
     std::vector<double> stock;      // the standing crop (wheat) once ripe
 };
 
@@ -188,6 +189,7 @@ struct World {
     int weddings_total = 0, births_total = 0, deaths_total = 0;
     int births_today = 0, deaths_today = 0;
     int hungry_today = 0, thirsty_today = 0;
+    int free_cures_today[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     int caravans_arrived = 0, caravans_failed = 0;
     double initial_supply = 0;
 

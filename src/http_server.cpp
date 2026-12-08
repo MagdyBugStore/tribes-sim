@@ -124,9 +124,15 @@ bool origin_ok(const HttpRequest& r) {
 
 }  // namespace
 
-int resolve_static(const std::string& web_root, const std::string& url_path,
+int resolve_static(const std::string& web_root_in, const std::string& url_path,
                    std::string* out) {
     std::string p = url_decode(url_path);
+    // /web3d/... is the 3D viewer next to the 2D one: the sibling directory of the web root.
+    std::string web_root = web_root_in;
+    if (p.compare(0, 7, "/web3d/") == 0 && p.find("..") == std::string::npos) {
+        web_root = web_root_in + "/../web3d";
+        p = p.substr(6);
+    }
     if (p.find('\0') != std::string::npos) return 403;
     if (p.empty() || p[0] != '/') return 403;
     // Reject any ".." component outright, and backslashes.
@@ -223,6 +229,34 @@ HttpResponse handle_request(World& w, const HttpRequest& req,
         r.body = dashboard().json(since, static_cast<size_t>(std::max(0, car)), static_cast<size_t>(std::max(0, ev)));
     } else if (path == "/api/market") {
         r.body = json_market(take_snapshot(w));
+    } else if (path == "/api/levels") {
+        // Live fill levels for the viewer: each well's cistern (liters and
+        // the daily recharge) and the Bayt al-Mal granary's food stock (kg), and each field's growth state.
+        std::lock_guard<std::mutex> g(w.lock);
+        std::ostringstream o;
+        o << "{\"day\":" << w.tick << ",\"wells\":[";
+        for (size_t i = 0; i < w.wells.size(); ++i) {
+            if (i) o << ",";
+            o << "{\"id\":" << w.wells[i].id << ",\"tribe\":" << w.wells[i].tribe
+              << ",\"liters\":" << static_cast<long long>(stock_of(w, h_well(static_cast<int>(i)), w.ix.water))
+              << ",\"yield_day\":" << static_cast<long long>(w.wells[i].yield_day) << "}";
+        }
+        double food = 0;
+        for (int it : {w.ix.wheat, w.ix.flour, w.ix.bread, w.ix.dates})
+            food += stock_of(w, h_bayt(), it);
+        int alive = 0;
+        for (auto& p : w.people) if (p.alive) ++alive;
+        o << "],\"granary\":{\"food_kg\":" << static_cast<long long>(food)
+          << ",\"population\":" << alive << "},\"fields\":[";
+        for (size_t i = 0; i < w.fields.size(); ++i) {
+            const Field& f = w.fields[i];
+            if (i) o << ",";
+            o << "{\"id\":" << f.id << ",\"growing\":" << (f.growing ? "true" : "false")
+              << ",\"sown_day\":" << f.sown_day << ",\"harvests\":" << f.harvests
+              << ",\"last_yield_ratio\":" << f.last_yield_ratio << "}";
+        }
+        o << "]}";
+        r.body = o.str();
     } else if (path == "/api/herds") {
         r.body = json_herds(take_snapshot(w));
     } else if (path == "/api/caravans") {

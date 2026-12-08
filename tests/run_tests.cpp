@@ -859,6 +859,91 @@ int main() {
             std::snprintf(buf, sizeof buf, "holding %.0f kg after %.0f kg of harvests: tolerance %.3f", b.expected(), b.produced, tol);
             check(tol > 0.0101 && tol < 1.0, "stock check survives a century", buf);
         }
+        {   // a small flock breeds (the old code rounded its pregnancies to 0)
+            World w(300, 7, 1.0, data);
+            int owner = -1;
+            for (auto& h : w.herds)
+                if (h.item == w.ix.goat) { owner = h.owner; break; }
+            // one flock of 20 goats, alone on an open pasture
+            std::vector<Herd> one;
+            for (auto& h : w.herds)
+                if (h.owner == owner && h.item == w.ix.goat) one.push_back(h);
+            w.herds = one;
+            Person& p = w.people[static_cast<size_t>(owner)];
+            double& heads = p.stock[static_cast<size_t>(w.ix.goat)];
+            stock_destroy(w, h_person(owner), w.ix.goat, heads - 20.0, "spoilage");
+            const double born0 = w.books[static_cast<size_t>(w.ix.goat)].created_by["birth"];
+            for (int d = 0; d < 360; ++d) {
+                stock_create(w, h_well(0), w.ix.water, 80.0, "drawing");
+                herds_daily(w);
+            }
+            const double born = w.books[static_cast<size_t>(w.ix.goat)].created_by["birth"] - born0;
+            // S16: 0.6 x 1.094 x 1.22 x (1 - 0.297) = 0.56 young a head a year
+            std::snprintf(buf, sizeof buf, "20 goats: %.1f young raised, %.1f head after a year", born, heads);
+            check(born > 9 && born < 18 && heads > 24 && heads < 33, "small flocks breed", buf);
+        }
+        {   // the butcher takes the increase, never the breeding stock
+            World w(300, 7, 1.0, data);
+            const size_t goat = static_cast<size_t>(w.ix.goat);
+            const size_t sheep = static_cast<size_t>(w.ix.sheep);
+            for (auto& s : w.shops) {   // an empty meat market
+                s.stock[static_cast<size_t>(w.ix.meat)] = 0;
+            }
+            for (auto& h : w.herds) h.surplus = 0;
+            double before = 0, after = 0;
+            for (auto& h : w.herds)
+                before += w.people[static_cast<size_t>(h.owner)].stock[static_cast<size_t>(h.item)];
+            economy_daily(w);
+            for (auto& h : w.herds)
+                after += w.people[static_cast<size_t>(h.owner)].stock[static_cast<size_t>(h.item)];
+            std::snprintf(buf, sizeof buf, "no increase: herds %.2f -> %.2f (goats %.0f, sheep %.0f)",
+                          before, after, total_holdings(w, static_cast<int>(goat)),
+                          total_holdings(w, static_cast<int>(sheep)));
+            check(std::fabs(before - after) < 1e-6, "breeding stock is not sold", buf);
+            for (auto& h : w.herds) h.surplus = 5;
+            economy_daily(w);
+            double sold = after;
+            for (auto& h : w.herds)
+                sold -= w.people[static_cast<size_t>(h.owner)].stock[static_cast<size_t>(h.item)];
+            std::snprintf(buf, sizeof buf, "with an increase to spare the butchers took %.0f head", sold);
+            check(sold >= 1, "the increase is sold", buf);
+        }
+        {   // two generations on pasture: the flocks neither vanish nor swarm
+            World w(300, 42, 1.0, data);
+            const int items[] = {w.ix.goat, w.ix.sheep, w.ix.camel};
+            double start[3];
+            for (int k = 0; k < 3; ++k) start[k] = total_holdings(w, items[k]);
+            for (int d = 0; d < 45 * 360; ++d) w.step();
+            double now[3];
+            bool ok = true;
+            for (int k = 0; k < 3; ++k) {
+                now[k] = total_holdings(w, items[k]);
+                ok = ok && now[k] > 0.5 * start[k] && now[k] < 1.5 * start[k];
+            }
+            std::set<std::pair<int, int>> seen;
+            int twice = 0;
+            for (const auto& h : w.herds)
+                if (!seen.insert({h.owner, h.item}).second) ++twice;
+            std::snprintf(buf, sizeof buf, "45 years: goats %.0f->%.0f, sheep %.0f->%.0f, camels %.0f->%.0f, doubled records %d",
+                          start[0], now[0], start[1], now[1], start[2], now[2], twice);
+            check(ok && twice <= 2, "the herds last", buf);
+        }
+        {   // the well keeper draws what the stalls take, not the well dry
+            World w(300, 42, 1.0, data);
+            auto jars = [&w]() {
+                double sum = 0;
+                for (const auto& p : w.people)
+                    if (p.alive && p.role == "WellKeeper") sum += p.stock[static_cast<size_t>(w.ix.water)];
+                return sum;
+            };
+            const double at_start = jars();
+            for (int d = 0; d < 360; ++d) w.step();
+            double wells = 0;
+            for (const auto& x : w.wells) wells += x.stock[static_cast<size_t>(w.ix.water)];
+            std::snprintf(buf, sizeof buf, "keepers' jars %.0f -> %.0f L in a year, wells hold %.0f L", at_start, jars(), wells);
+            // unsold skins stay below the stalls' own room; before, over a million litres
+            check(jars() < 50000 && wells > 0, "no water hoarding", buf);
+        }
         {   // two generations: the valley lives, and its trades with it
             World w(300, 42, 1.0, data);
             for (int d = 0; d < 45 * 360; ++d) w.step();

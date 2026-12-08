@@ -83,8 +83,7 @@ struct Field {
 struct Herd {
     int owner = -1;
     int item = -1;                  // the livestock item
-    int pregnant = 0;               // females currently carrying
-    int due_day = -1;               // when the current carrying batch drops
+    double surplus = 0;             // head the herd can sell: its increase
     double health = 1.0;            // 0.5 starving .. 1.2 thriving
 };
 
@@ -216,6 +215,8 @@ struct World {
     int market_shop(int tribe, int k) const {  // k-th shop of a tribe's suq
         return tribe * shops_per_tribe() + k;
     }
+    // The herd this person keeps of this animal, or nullptr (herds.cpp).
+    Herd* find_herd(int owner, int item);
     bool is_livestock(int item) const {
         return data.items[static_cast<size_t>(item)].kind == "livestock";
     }

@@ -852,6 +852,13 @@ int main() {
             std::snprintf(buf, sizeof buf, "%d of %d fed and watered", ok, alive);
             check(alive > 0 && ok == alive, "nobody dies beside a full well", buf);
         }
+        {   // old books with a small store tolerate rounding, not real loss
+            StockBook b;
+            b.initial = 1.0e5; b.produced = 3.6e7; b.consumed = 3.6e7 + 9.0e4;
+            const double tol = stock_tolerance(b);
+            std::snprintf(buf, sizeof buf, "holding %.0f kg after %.0f kg of harvests: tolerance %.3f", b.expected(), b.produced, tol);
+            check(tol > 0.0101 && tol < 1.0, "stock check survives a century", buf);
+        }
         {   // two generations: the valley lives, and its trades with it
             World w(300, 42, 1.0, data);
             for (int d = 0; d < 45 * 360; ++d) w.step();

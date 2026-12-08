@@ -204,6 +204,9 @@ First year, seed 42 (`--diagnose`), main to fixed: births 103 to 41 per 1000, de
 
 Fixed, years 0-50: births 41-52, deaths 30-37 (ten-year averages), almost no hunger. From about year 60 to 70 the population reaches what the fixed land can feed (about 2300-2400): 6-12% go hungry each day, deaths rise to 43-60, births run 47-61, and the numbers fluctuate. A food ceiling is a legitimate cause; its level is only as good as the food model.
 
+### A crash the longer run exposed
+With the valley alive, a 200-year run aborted at year 133 on the daily stock check: dates held differed from the books by 0.01 kg after 36 million kg of harvests. This is rounding in the running totals, not lost goods. The tolerance now grows with the total that has passed through the books (one part in 100 million). After the change, seed 42 ran 220 years: 2355 people, 22,461 births, 21,106 deaths, no abort.
+
 ### Found, not fixed
 - Herds never breed: `herds.cpp` rounds the number of pregnancies to a whole animal, which is 0 for any herd under about 140 females. Goats and sheep fall from thousands to a few dozen. This lowers the food ceiling.
 - Dirhams still pile up in one place for long stretches (pouches or Majlis).

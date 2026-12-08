@@ -208,6 +208,54 @@ Fixed, years 0-50: births 41-52, deaths 30-37 (ten-year averages), almost no hun
 With the valley alive, a 200-year run aborted at year 133 on the daily stock check: dates held differed from the books by 0.01 kg after 36 million kg of harvests. This is rounding in the running totals, not lost goods. The tolerance now grows with the total that has passed through the books (one part in 100 million). After the change, seed 42 ran 220 years: 2355 people, 22,461 births, 21,106 deaths, no abort.
 
 ### Found, not fixed
-- Herds never breed: `herds.cpp` rounds the number of pregnancies to a whole animal, which is 0 for any herd under about 140 females. Goats and sheep fall from thousands to a few dozen. This lowers the food ceiling.
+- Herds never bred (fixed later, see "Herds never bred" below).
 - Dirhams still pile up in one place for long stretches (pouches or Majlis).
 - No migration: a crowded or hungry tribe cannot leave.
+
+## Herds never bred (PR for #2)
+بلال
+
+`herds_daily` rounded the day's pregnancies to a whole animal, which is 0 for any flock under about 140 females. No goat, sheep or camel was born in 100 years on any of the five seeds. Fixing that showed that four other things also kept herds from living as pastoral herds do.
+
+Sources read:
+- S16: FAO, production parameters of ruminants in traditional systems (sub-Saharan Africa): https://www.fao.org/4/Y4176E/y4176e08.htm . Pastoral goats: 1.094 kiddings per female per year, 1.22 kids per kidding, 29.7% kid mortality (to 6 months), adult mortality 12.2% (pooled over systems), offtake 23.7%. Pastoral sheep: 0.961 lambings, 1.06 lambs, 29.3% lamb mortality, ewe mortality 13.4%, offtake 21.6%.
+- S17: Kaufmann 2005, camels under pastoral management, northern Kenya (abstract only): https://agris.fao.org/search/zh/records/65df456963b8185d9cabe136 . Calving interval 27.3 to 28.4 months, calf mortality 22 to 27%, first calving at 58 to 68 months.
+
+| Finding | Source | Change |
+|---|---|---|
+| No births (rounding) | S16, S17 | Surviving young arrive a little each day at the annual rate. A herd is a fraction-valued stock, so small flocks breed |
+| A flock on pasture without bran sank to the lowest health (half the births, 1.5 times the deaths) | S16: the rates are of flocks on pasture | Pasture and water give condition 1.0, where the sourced rates apply; bran adds up to 0.1 |
+| The butcher bought any head, down to a herder's last | S8 (camels: only surplus bulls, injured or sick) | A herder sells only the herd's increase (young raised minus deaths) |
+| Inheritance left two herd records for one stock, so it was milked, bred and culled twice | code | Records of the same owner and animal are merged |
+| A herd drank at one well only | S10 | The tribe's wells first, then any well with water |
+| Well keepers drew 1,200 L a day whether or not it sold and hoarded over a million litres, leaving the wells dry | code; crafts already stop at a glut | A keeper draws only what the stalls can take |
+
+Assumptions (غير موثق):
+- Breeding females per head: 0.60 for goats and sheep, 0.45 for camels.
+- Adult camel mortality 10% a year (the value already in the code).
+- The pasture carries the founding herd of each animal. Above it fewer young are raised, none at 1.25 times.
+- The sheep, goat and camel figures come from African pastoral systems, not Arabia.
+
+Not modelled: age and sex of individual animals, so a young animal counts as adult at once (age at first birth is ignored) and "males are sold first" is only implied. Gestation delay is gone: births follow the annual rate.
+
+### Before and after, 100 years, 1000 people
+"Before" is main at a243924 (includes #70). Births and butchered are totals over 100 years, goats / sheep / camels.
+
+| Seed | | Pop, year 50 | Pop, year 100 | Goats, y50 / y100 | Sheep, y50 / y100 | Camels, y50 / y100 | Born | Butchered |
+|---|---|---|---|---|---|---|---|---|
+| 42 | before | 1883 | 2331 | 13 / 12 | 13 / 12 | 5 / 5 | 0 / 0 / 0 | 260 / 502 / 37 |
+| 42 | after | 1807 | 2356 | 2630 / 2631 | 3986 / 3986 | 345 / 345 | 33439 / 55320 / 3498 | 962 / 1462 / 49 |
+| 1 | before | 1959 | 2350 | 13 / 11 | 13 / 11 | 35 / 32 | 0 / 0 / 0 | 85 / 85 / 2 |
+| 1 | after | 2031 | 2356 | 2631 / 2626 | 3986 / 3894 | 345 / 344 | 33639 / 59363 / 3504 | 1163 / 5879 / 35 |
+| 2 | before | 1998 | 2363 | 15 / 13 | 15 / 12 | 7 / 6 | 0 / 0 / 0 | 272 / 432 / 37 |
+| 2 | after | 1982 | 2331 | 2631 / 2625 | 3986 / 3931 | 345 / 344 | 47561 / 70918 / 3514 | 15946 / 18415 / 80 |
+| 3 | before | 2184 | 2359 | 13 / 10 | 15 / 14 | 5 / 5 | 0 / 0 / 0 | 394 / 596 / 49 |
+| 3 | after | 1760 | 2278 | 2628 / 2634 | 3979 / 3986 | 345 / 345 | 34079 / 55559 / 3490 | 1611 / 1711 / 34 |
+| 4 | before | 1845 | 2282 | 15 / 13 | 15 / 13 | 34 / 4 | 0 / 0 / 0 | 87 / 92 / 32 |
+| 4 | after | 1945 | 2332 | 2612 / 2626 | 3951 / 3976 | 345 / 344 | 37629 / 61096 / 3560 | 5371 / 7724 / 112 |
+
+Limits, stated plainly:
+- Herd size is now set mostly by the assumed pasture limit, not by sale: goats and sheep sit near 1.2 and 1.17 times the founding herd.
+- Butchers take far less than the sourced 22 to 24% offtake, because the meat stalls are usually full (hunting supplies much of it). Not examined.
+- Milk output is higher than before: there are far more animals, in better condition.
+- The startup check "production covers: meat" in `world.cpp` still uses the old birth formula.

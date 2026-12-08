@@ -307,6 +307,10 @@ static void run_recipe(World& w, Person& p, const RecipeDef& r) {
                     if (h.stock[static_cast<size_t>(item)] < 1 ||
                         &h == &p || h.role == "Jazzar")
                         continue;
+                    // A herder parts with the herd's increase, never with
+                    // its breeding stock.
+                    Herd* herd = w.find_herd(h.id, item);
+                    if (herd && herd->surplus < 1) continue;
                     double price = fils(
                         w.data.items[static_cast<size_t>(item)].base_price *
                         randd(0.9, 1.15));
@@ -317,6 +321,7 @@ static void run_recipe(World& w, Person& p, const RecipeDef& r) {
                                    h_person(p.id), "livestock for slaughter",
                                    false);
                         have += 1;
+                        if (herd) herd->surplus -= 1;
                     }
                     if (have >= need) break;
                 }
@@ -388,6 +393,15 @@ void production(World& w) {
             if (!wl) wl = &w.wells.front();
             double draw = std::min(1200.0 * p.skill * work_factor(p),
                                    wl->stock[static_cast<size_t>(w.ix.water)]);
+            // Like any craft, no drawing into a glut: only what the stalls
+            // can still take, plus a skin or two for the keeper's own tent.
+            double room = 20.0 - p.stock[static_cast<size_t>(w.ix.water)];
+            for (auto& s : w.shops)
+                if (s.sells(w.ix.water))
+                    room += std::max(
+                        0.0, s.target[static_cast<size_t>(w.ix.water)] * 1.5 -
+                                 s.units(w.ix.water));
+            draw = std::min(draw, std::max(0.0, room));
             if (draw > 0 &&
                 move_stock(w, w.ix.water, draw, h_well(wl->id),
                            h_person(p.id), "drawing water", false))
